@@ -1,0 +1,318 @@
+name: Build Single-Script APK
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Generate Android project & build APK
+        run: |
+          mkdir -p app/src/main/java/com/example/ytclassic app/src/main/res/layout
+
+          cat << 'EOF' > settings.gradle
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "YouTubeClassic"
+          include ':app'
+          EOF
+
+          cat << 'EOF' > build.gradle
+          plugins {
+              id 'com.android.application' version '8.2.2' apply false
+          }
+          EOF
+
+          cat << 'EOF' > app/build.gradle
+          plugins {
+              id 'com.android.application'
+          }
+
+          android {
+              namespace 'com.example.ytclassic'
+              compileSdk 34
+
+              defaultConfig {
+                  applicationId "com.example.ytclassic"
+                  minSdk 21
+                  targetSdk 34
+                  versionCode 1
+                  versionName "1.0"
+              }
+
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_1_8
+                  targetCompatibility JavaVersion.VERSION_1_8
+              }
+          }
+
+          dependencies {
+              implementation 'androidx.appcompat:appcompat:1.6.1'
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <application
+                  android:label="YouTube Classic"
+                  android:theme="@style/Theme.AppCompat.Light.NoActionBar">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/layout/activity_main.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
+              android:orientation="vertical"
+              android:background="#FFFFFF">
+
+              <LinearLayout
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:background="#E62117"
+                  android:orientation="vertical"
+                  android:padding="10dp">
+
+                  <TextView
+                      android:id="@+id/tvTitle"
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:text="Trang chủ • Video dài"
+                      android:textColor="#FFFFFF"
+                      android:textSize="18sp"
+                      android:textStyle="bold" />
+
+                  <EditText
+                      android:id="@+id/etSearch"
+                      android:layout_width="match_parent"
+                      android:layout_height="38dp"
+                      android:layout_marginTop="8dp"
+                      android:background="#FFFFFF"
+                      android:hint="Tìm video dài..."
+                      android:imeOptions="actionSearch"
+                      android:inputType="text"
+                      android:paddingLeft="10dp"
+                      android:paddingRight="10dp"
+                      android:textColor="#111111"
+                      android:textSize="14sp" />
+              </LinearLayout>
+
+              <ListView
+                  android:id="@+id/listView"
+                  android:layout_width="match_parent"
+                  android:layout_height="0dp"
+                  android:layout_weight="1" />
+
+              <LinearLayout
+                  android:layout_width="match_parent"
+                  android:layout_height="52dp"
+                  android:background="#F4F4F4"
+                  android:orientation="horizontal"
+                  android:weightSum="3">
+
+                  <Button
+                      android:id="@+id/btnHome"
+                      android:layout_width="0dp"
+                      android:layout_height="match_parent"
+                      android:layout_weight="1"
+                      android:text="Trang chủ"
+                      android:textColor="#E62117"
+                      android:textSize="12sp" />
+
+                  <Button
+                      android:id="@+id/btnShorts"
+                      android:layout_width="0dp"
+                      android:layout_height="match_parent"
+                      android:layout_weight="1"
+                      android:text="Shorts"
+                      android:textColor="#333333"
+                      android:textSize="12sp" />
+
+                  <Button
+                      android:id="@+id/btnLibrary"
+                      android:layout_width="0dp"
+                      android:layout_height="match_parent"
+                      android:layout_weight="1"
+                      android:text="Thư viện"
+                      android:textColor="#333333"
+                      android:textSize="12sp" />
+              </LinearLayout>
+          </LinearLayout>
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/example/ytclassic/MainActivity.java
+          package com.example.ytclassic;
+
+          import android.content.SharedPreferences;
+          import android.graphics.Color;
+          import android.os.Bundle;
+          import android.view.View;
+          import android.view.inputmethod.EditorInfo;
+          import android.widget.ArrayAdapter;
+          import android.widget.Button;
+          import android.widget.EditText;
+          import android.widget.ListView;
+          import android.widget.TextView;
+          import android.widget.Toast;
+          import androidx.appcompat.app.AppCompatActivity;
+          import java.util.ArrayList;
+          import java.util.List;
+
+          public class MainActivity extends AppCompatActivity {
+              private static class Item {
+                  String id, title;
+                  int sec;
+                  boolean isShort, isAd;
+                  Item(String id, String title, int sec, boolean isShort, boolean isAd) {
+                      this.id = id; this.title = title; this.sec = sec; this.isShort = isShort; this.isAd = isAd;
+                  }
+              }
+
+              private final List<Item> catalog = new ArrayList<>();
+              private final List<Item> shownItems = new ArrayList<>();
+              private ArrayAdapter<String> adapter;
+              private SharedPreferences prefs;
+              private EditText etSearch;
+              private TextView tvTitle;
+              private Button btnHome, btnShorts, btnLibrary;
+              private int tab = 0;
+
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  setContentView(R.layout.activity_main);
+
+                  prefs = getSharedPreferences("yt_lib", MODE_PRIVATE);
+                  tvTitle = findViewById(R.id.tvTitle);
+                  etSearch = findViewById(R.id.etSearch);
+                  btnHome = findViewById(R.id.btnHome);
+                  btnShorts = findViewById(R.id.btnShorts);
+                  btnLibrary = findViewById(R.id.btnLibrary);
+                  ListView listView = findViewById(R.id.listView);
+
+                  catalog.add(new Item("1", "Nhạc chill 2 tiếng", 7200, false, false));
+                  catalog.add(new Item("2", "Quảng cáo tài trợ", 20, false, true));
+                  catalog.add(new Item("3", "Mẹo 25 giây", 25, true, false));
+                  catalog.add(new Item("4", "Hướng dẫn build PC chi tiết", 1500, false, false));
+
+                  adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, new ArrayList<>());
+                  listView.setAdapter(adapter);
+
+                  listView.setOnItemClickListener((p, v, pos, id) -> {
+                      Item clicked = shownItems.get(pos);
+                      String saved = prefs.getString("ids", "");
+                      if (!saved.contains(clicked.id)) {
+                          prefs.edit().putString("ids", saved.isEmpty() ? clicked.id : saved + "," + clicked.id).apply();
+                          Toast.makeText(this, "Đã lưu vào Thư viện", Toast.LENGTH_SHORT).show();
+                      }
+                      if (tab == 2) renderTab(2);
+                  });
+
+                  etSearch.setOnEditorActionListener((v, actionId, ev) -> {
+                      if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+                          renderTab(0);
+                          return true;
+                      }
+                      return false;
+                  });
+
+                  btnHome.setOnClickListener(v -> renderTab(0));
+                  btnShorts.setOnClickListener(v -> renderTab(1));
+                  btnLibrary.setOnClickListener(v -> renderTab(2));
+
+                  renderTab(0);
+              }
+
+              private void renderTab(int newTab) {
+                  tab = newTab;
+                  int red = Color.parseColor("#E62117"), gray = Color.parseColor("#333333");
+                  btnHome.setTextColor(tab == 0 ? red : gray);
+                  btnShorts.setTextColor(tab == 1 ? red : gray);
+                  btnLibrary.setTextColor(tab == 2 ? red : gray);
+                  etSearch.setVisibility(tab == 0 ? View.VISIBLE : View.GONE);
+
+                  shownItems.clear();
+                  List<String> labels = new ArrayList<>();
+                  String q = etSearch.getText().toString().trim().toLowerCase();
+                  String saved = prefs.getString("ids", "");
+
+                  if (tab == 0) {
+                      tvTitle.setText("Trang chủ • Video dài");
+                      for (Item it : catalog) {
+                          if (!it.isAd && !it.isShort && it.sec > 60 && (q.isEmpty() || it.title.toLowerCase().contains(q))) {
+                              shownItems.add(it);
+                              labels.add(it.title + " (" + (it.sec / 60) + " phút)");
+                          }
+                      }
+                  } else if (tab == 1) {
+                      tvTitle.setText("Shorts");
+                      for (Item it : catalog) {
+                          if (!it.isAd && it.isShort) {
+                              shownItems.add(it);
+                              labels.add("[Short] " + it.title + " (" + it.sec + "s)");
+                          }
+                      }
+                  } else {
+                      tvTitle.setText("Thư viện");
+                      for (Item it : catalog) {
+                          if (!it.isAd && saved.contains(it.id)) {
+                              shownItems.add(it);
+                              labels.add("★ " + it.title);
+                          }
+                      }
+                  }
+
+                  adapter.clear();
+                  adapter.addAll(labels);
+                  adapter.notifyDataSetChanged();
+              }
+          }
+          EOF
+
+          gradle assembleDebug --no-daemon
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: yt-classic-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
